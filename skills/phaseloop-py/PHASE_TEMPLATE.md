@@ -1,0 +1,26 @@
+# PHASE-{N} — {short title}
+
+**Status:** ✅ SHIPPED | 🔴 BLOCKED
+**Date:** {YYYY-MM-DD}
+**PLAN item:** {the line/section from the PLAN this phase delivered}
+
+## What shipped
+{2–4 sentences. What now exists that did not before. Module paths.}
+
+## Decisions made (and why)
+- ✅ {decision} — {one-line rationale}. {Note rejected alternatives if load-bearing.}
+
+## Validation
+- Tests: {command} → {N passed}. New tests: {paths}.
+- Lint/type: {ruff/mypy status}.
+- Adversarial review: {N reviewers, verdict, any findings that were fixed}.
+
+## State for the NEXT agent (continuation token)
+- **Where we are:** {what's done, what's the current edge}
+- **Next PLAN item:** {the very next thing to pick up}
+- **Gotchas / landmines:** {anything non-obvious the next agent must know —
+  ABI mismatches, ordering deps, fixtures, env vars}
+- **Files to start from:** {paths the next phase will build on}
+
+## Open questions for the human (if any)
+- {question} — surfaces at the next planification checkpoint.
