@@ -15,6 +15,7 @@
 - Tests: {vitest/jest command} → {N passed}. New tests: {paths}.
 - Build: {next/vite build} → ok.
 - Adversarial review: {N reviewers, verdict, any findings that were fixed}.
+- Scope record: SCOPE-{N}.md ({gated | autonomous — panel verdicts inside}). Commit: {hash | n/a}.
 
 ## State for the NEXT agent (continuation token)
 - **Where we are:** {what's done, what's the current edge}

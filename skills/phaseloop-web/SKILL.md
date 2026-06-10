@@ -5,10 +5,13 @@ description: >-
   context-window resets, for JavaScript / TypeScript / React projects. Each
   phase runs in fresh subagent contexts and hands off via a durable PHASE-N.md
   continuation file, so the next agent starts clean. Toolchain-aware:
-  tsc / eslint / vitest|jest / build. Human gate at planification + scoping
-  only. Trigger when the user points at a PLAN/roadmap/ROADMAP.md/TODO for a
-  JS/TS/React/Node/Next project and asks to "develop it", "work the plan",
-  "continue the build", or "run the loop".
+  tsc / eslint / vitest|jest / build. Gated mode (default): human approves
+  scope. Autonomous mode (user says "autonomous", "unattended", "full auto"):
+  an adversarial scope panel — architect / pentester / systems engineer, each
+  with a distinct lens and distinct evidence — replaces the human gate; the
+  human becomes an escalation handler. Trigger when the user points at a
+  PLAN/roadmap/ROADMAP.md/TODO for a JS/TS/React/Node/Next project and asks
+  to "develop it", "work the plan", "continue the build", or "run the loop".
 ---
 
 # phaseloop-web — develop a plan to completion, one clean-context phase at a time (JS/TS/React)
@@ -29,6 +32,20 @@ Per loop iteration you touch ONLY: the PLAN, the latest `PHASE-N.md`, the
 `PHASELOOP.md` index, and the short JSON summaries subagents hand back. Never
 read source files, diffs, or build/test output directly — that is subagent work.
 
+## Modes — who holds the scope gate
+- **Gated (default).** Step 3 stops for human approval. Use when the user
+  didn't ask for autonomy, or the PLAN is loose.
+- **Autonomous.** The user said "autonomous" / "unattended" / "full auto" /
+  "no gate". Step 3 routes to the adversarial SCOPE PANEL instead of a human.
+  The human becomes an exception handler, reachable two ways: interrupt
+  anytime (Esc Esc) while watching, or trailing audit while away — every
+  scope decision is on disk in `SCOPE-N.md` and every phase is its own git
+  commit, so the override is `git revert`, not a meeting.
+- **Autonomy precondition: the PLAN item must be adjudicable** — acceptance
+  criteria or an unambiguous deliverable. If Explore returns material
+  `open_questions`, ESCALATE before paneling. Never pay Opus reviewers to
+  argue about a vague sentence; the plan is the only oracle scope review has.
+
 ## Model assignment (dynamic, per subagent)
 Pass `model:` on every `Agent` call. Cheap models for mechanical work, the
 strong model for judgment. **Default split:**
@@ -39,6 +56,7 @@ strong model for judgment. **Default split:**
 | Implementer (step 4) | `sonnet` | Executes an ALREADY-APPROVED, tightly-scoped plan. Cheap workhorse. |
 | Validator (step 5) | **NO agent** | Deterministic command chain, output filtered to a tiny result. Exit codes are the gate — don't pay a model to read them. |
 | Adversarial reviewers (step 6) | `opus` | Refuting stale closures, missing effect deps, type-`any` escape hatches needs the strongest reasoning. A cheap refuter rubber-stamps garbage → the gate becomes theater. NEVER downgrade these. |
+| Scope panel (step 3, autonomous) | `opus` | It REPLACES the human gate. Downgrading it is downgrading the human. |
 | Orchestrator + planning (step 3) | strongest available | The gate decisions + scope live here. |
 
 Cheap-build / expensive-verify is the whole point — the implementer is cheap
@@ -64,12 +82,44 @@ API routes, types, test colocation, conventions); and report ONLY:
 `{ next_item, relevant_files[], conventions, scripts:{test,typecheck,lint,build},
 open_questions[] }`. You keep the summary, not the file dumps.
 
-### 3. Plan + scope the phase  — 🔴 HUMAN CHECKPOINT 🔴
+### 3. Plan + scope the phase — THE GATE (mode decides who holds it)
 Write a tight phase plan from the Explore summary: goal, scope boundary
-(what's IN, what's explicitly OUT), files/components to touch, the acceptance
-test, and the adversarial-review angle. **STOP and present it to the user. Do
-not execute until they approve.** This is the only gate — decisions are cheapest
-to correct here. If the user revises scope, fold it in and re-present.
+(what's IN, what's explicitly OUT), **files/components to touch — this becomes
+the ALLOWLIST**, the acceptance test, new dependencies (or "none"), and the
+adversarial-review angle. Decisions are cheapest to correct here.
+
+**Gated mode:** 🔴 STOP and present it to the user. Do not execute until they
+approve. If the user revises scope, fold it in and re-present.
+
+**Autonomous mode — adversarial SCOPE PANEL.** Spawn the panel in parallel
+(single message, multiple Agent calls), all `opus`. Composition is **routed by
+what the scope touches** — a pentester reviewing a CSS phase is wasted money:
+
+| Role | Sits when scope touches | Lens (its ONLY question) | Evidence it inspects |
+|---|---|---|---|
+| Architect | ALWAYS | Is this exactly the PLAN item — nothing more, nothing less? What coupling will phase N+k regret? | PLAN item + acceptance criteria; proposed file list vs component/module layout; the last 2 `PHASE-N.md` (compounding-drift check) |
+| Pentester | auth/session, API routes/middleware, cookies/CORS/headers, input parsing, secrets/env exposed to client bundle, file upload, **new deps** | What attack surface does this scope CHANGE? What leaks to the client, what fails open? | dependency delta; allowlist vs server/client boundary; routes/middleware the scope adds or widens |
+| Systems engineer | config (`next.config`/`vite.config`), env handling, data fetching/caching/ISR, edge vs node runtime, build/deploy, DB/migrations | Failure modes: half-deployed, hydration-mismatched, raced, cache-stale? | config/env files in scope; SSR/CSR boundaries; the validation toolchain itself |
+
+**A persona is NOT a lens.** The distinct question + distinct evidence is what
+de-correlates the verdicts — three identical refuters in costumes share one
+blind spot. Each reviewer returns STRICT JSON:
+`{ verdict: "APPROVE"|"REVISE"|"ESCALATE", reasons[], required_changes[] }`.
+
+**Routing is deterministic — never merge verdicts by vibes:**
+- **All APPROVE** → write `SCOPE-N.md` from `SCOPE_TEMPLATE.md`, proceed to 4.
+- **Any REVISE** → fold `required_changes` into the scope ONCE, re-run the
+  panel. A second REVISE round on the same phase = ESCALATE.
+- **Any ESCALATE, or a split vote** → write `SCOPE-N.md` with status
+  ESCALATED stating exactly what the human must decide, notify
+  (`PushNotification` if available, else stop and report), and HALT the loop.
+  A split vote IS the signal "a human is needed" — it's the routing function,
+  not noise to average away.
+- **Auth / payments / security-sensitive phase:** pentester is MANDATORY and
+  the panel must be unanimous APPROVE.
+
+`SCOPE-N.md` is always written BEFORE execution — it is the audit trail the
+trailing human reviews over coffee.
 
 ### 4. Execute — DELEGATE (fresh context)
 Spawn an implementation subagent with the approved plan. It writes
@@ -77,6 +127,14 @@ components/hooks/modules + tests, runs the toolchain locally, and returns:
 `{ files_changed[], summary, tests_added[], self_reported_status }`. Tests are
 NOT optional — every behavioral change ships with a vitest/jest (+ React
 Testing Library) test, or a documented reason it can't.
+
+**Deterministic guardrails (autonomous mode — free, no agent):** when the
+implementer returns, check `files_changed[]` against the `SCOPE-N.md`
+allowlist (+ new test files), and `package.json` against declared deps.
+Any file outside the allowlist, any undeclared dependency, or a diff beyond
+~600 changed lines → automatic red: back to step 4 with the violation named,
+or ESCALATE if the implementer insists it's necessary. An agent debating
+another agent is theater; a cap is free.
 
 ### 5. Validate — NO AGENT, FULL log to disk + thin summary to context (hard gate)
 Running `tsc`/`eslint`/`vitest`/`build` is not judgment — it is reading exit
@@ -132,9 +190,14 @@ ONLY after green validation + adversarial sign-off. Write the next
 is the durable handoff: the next agent (or a post-compaction you) reads this and
 continues clean.
 
+**Autonomous mode:** also commit the phase —
+`git add -A && git commit -m "phaseloop: phase N — <title>"` (NEVER push).
+One phase = one commit is what makes `git revert` the human override.
+
 ### 8. Loop
-Return to step 1 for the next PLAN item. Stop when the PLAN is exhausted, or at
-the next planification checkpoint. Report progress to the user between phases.
+Return to step 1 for the next PLAN item. Stop when the PLAN is exhausted, at
+the next planification checkpoint, or (autonomous mode) on any ESCALATE.
+Report progress to the user between phases.
 
 ## Rules
 - **Fail closed on ambiguity** — if validation or adversarial review is
@@ -144,5 +207,8 @@ the next planification checkpoint. Report progress to the user between phases.
 - **PHASE-N.md is small** — a continuation token, not a transcript. Decisions,
   status, what's next. No code dumps.
 - **Destructive ops** (DB migrations/drops, `git push`, deleting routes, secret
-  rotation) require explicit user OK even inside an approved phase.
+  rotation) require explicit user OK even inside an approved phase — IN BOTH
+  MODES. The panel may approve scope; it may never approve destruction.
+- **Escalation is success, not failure.** A halted loop with a precise
+  `SCOPE-N.md` beats a confidently wrong phase that three more phases build on.
 - Don't let a subagent flood your context — heavy reads/greps stay in subagents.
