@@ -2,6 +2,7 @@
 
 **Status:** ✅ SHIPPED | 🔴 BLOCKED
 **Date:** {YYYY-MM-DD}
+**Track:** {— (single-track) | A/B/C (recursive autonomy — worktree branch)}
 **PLAN item:** {the line/section from the PLAN this phase delivered}
 
 ## What shipped

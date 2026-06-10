@@ -28,6 +28,7 @@ disposable.
 ## The loop
 
 ```
+-1. Partition       [recursive autonomy only] PLAN → dependency DAG → tracks + conventions contract
 0. Bootstrap        read PLAN + latest PHASE-N.md (where did we stop?)
 1+2. Explore        [subagent] find next PLAN item + survey the code
 3. Plan & scope     THE GATE — gated: 🔴 human approves scope
@@ -97,6 +98,34 @@ The trust anchor moves into the artifacts:
 - **One phase = one commit (never pushed).** Your override while watching is
   Esc-Esc; your override while away is `git revert`.
 
+## Recursive autonomy (v3) — several loops, one plan
+
+Autonomous mode, multiplied. A **Partitioner** (Opus) reads the whole PLAN
+and builds the dependency DAG: items with disjoint file footprints and no
+edges between them become **tracks**. Each track gets its own git worktree,
+its own branch, its own continuation chain (`TRACK-A/PHASE-N.md`) — and runs
+the full autonomous loop (scope panel, guardrails, one-phase-one-commit)
+in parallel with the others.
+
+Three honesty rules keep it from being a token bonfire:
+
+1. **Width is discovered, not declared.** Items sharing files share a track.
+   A plan whose DAG is a straight line degrades to plain autonomous mode —
+   the skill says so instead of pretending. Speedup is bounded by DAG width
+   and integration cost (Amdahl), not by how many orchestrators you spawn.
+2. **A conventions contract rides in every track prompt.** The fleet's killer
+   failure isn't merge conflicts — it's two tracks making
+   divergent-but-individually-plausible decisions. Seam interfaces are
+   written down before any track starts.
+3. **Integration is a new serial gate.** Green-in-isolation ≠ green-together:
+   track branches merge into an integration branch, the FULL validation suite
+   re-runs, and adversarial integration reviewers hunt seam mismatches and
+   contract divergence. Unresolvable conflicts escalate to you.
+
+Despite the name, the topology is flat: one meta-orchestrator multiplexes the
+same loop across tracks. Orchestrators never spawn orchestrators — "recursive"
+is the loop, not the process tree. (Yes, the name stays. It sounds cool.)
+
 ## Install
 
 ```bash
@@ -133,6 +162,8 @@ For unattended runs, ask for it explicitly:
 ```
 /phaseloop-py   work ./ROADMAP.md, fully autonomous
 /phaseloop-web  run docs/PLAN.md unattended, ping me on escalations
+/phaseloop-py   develop ./PLAN.md with recursive autonomy
+/phaseloop-web  fleet mode on ROADMAP.md, max 2 tracks
 ```
 
 Per-run overrides are just plain English: *"implementer on opus this phase"*,
@@ -143,8 +174,8 @@ Per-run overrides are just plain English: *"implementer on opus this phase"*,
 
 ```
 skills/
-  phaseloop-py/    SKILL.md + PHASE_TEMPLATE.md + SCOPE_TEMPLATE.md   (Python)
-  phaseloop-web/   SKILL.md + PHASE_TEMPLATE.md + SCOPE_TEMPLATE.md   (JS/TS/React)
+  phaseloop-py/    SKILL.md + PHASE_TEMPLATE.md + SCOPE_TEMPLATE.md + TRACKS_TEMPLATE.md   (Python)
+  phaseloop-web/   SKILL.md + PHASE_TEMPLATE.md + SCOPE_TEMPLATE.md + TRACKS_TEMPLATE.md   (JS/TS/React)
 install.sh
 README.md
 ```
